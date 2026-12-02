@@ -82,9 +82,8 @@ The script logs its own SHA-256 into the JSON output. Formal preregistration req
 
 ## Preregistration
 
-The preregistration text is `preregistration_osf.md`. OSF deposit: [OSF-Link].
+The preregistration text is `preregistration_osf.md`. OSF preregistration: [osf.io/e3u2d](https://osf.io/e3u2d).
 
-Please register that document before running the full CIFAR-10 benchmark.
 
 ## Citation
 
@@ -96,7 +95,7 @@ Please register that document before running the full CIFAR-10 benchmark.
             Variance Repair},
   year   = {2026},
   note   = {preprint},
-  url    = {[GitHub-Link]}
+  url    = {https://github.com/JanKnochenhauer/ot-mean-width-merging}
 }
 ```
 
