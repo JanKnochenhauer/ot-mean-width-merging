@@ -43,7 +43,7 @@ The released script has no command-line interface and no `--smoke` flag. From th
 python user_cnn_fusion_v13.py
 ```
 
-Please register the preregistration on OSF before this full confirmatory run. The script trains the 12 models for 18 epochs, evaluates all 66 pairs, and writes the JSON/CSV outputs described below. There is nothing to configure: seeds, architecture, splits and the locked primary test are fixed in the source.
+This is the full confirmatory run. The script trains the 12 models for 18 epochs, evaluates all 66 pairs, and writes the JSON/CSV outputs described below. There is nothing to configure: seeds, architecture, splits and the locked primary test are fixed in the source.
 
 ## Expected outputs
 
@@ -78,12 +78,13 @@ certutil -hashfile user_cnn_fusion_v13.py SHA256
 
 CRLF conversion changes this hash. This repository includes a `.gitattributes` file with `*.py -text` so Git does not rewrite line endings on checkout. If you copy the file by hand, keep LF endings and a trailing newline.
 
-The script logs its own SHA-256 into the JSON output. Formal preregistration requires an external timestamp (OSF or a public Git commit) before the confirmatory run.
+The script logs its own SHA-256 into the JSON output. The external timestamps are the OSF registration and the Git tag `v13-prereg`, both created before the confirmatory run.
 
 ## Preregistration
 
 The preregistration text is `preregistration_osf.md`. OSF preregistration: [osf.io/e3u2d](https://osf.io/e3u2d).
 
+The preregistration was registered on OSF before the full CIFAR-10 benchmark was run. The registered version of the script and this document is the Git tag `v13-prereg`.
 
 ## Citation
 
@@ -104,3 +105,8 @@ A machine-readable `CITATION.cff` is included in this repository.
 ## License
 
 The code (`user_cnn_fusion_v13.py` and associated files) is licensed under the MIT License. The paper (the `.pdf` and `.tex` files) is licensed under Creative Commons Attribution 4.0 International (CC BY 4.0). See `LICENSE`.
+
+
+## Use of AI tools
+
+AI assistants (xAI's Grok and Google Gemini) were used to help with code, text, preregistration and repository materials, and reference checks. All outputs were reviewed, tested, and revised by the author, who takes full responsibility. Details are in the paper.

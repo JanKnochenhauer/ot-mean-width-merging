@@ -106,6 +106,7 @@ In my implementation, \(w(K)\) is estimated over \(D = 2000\) fixed Gaussian dir
 \Delta w(V_A, V_B) = w(V_A \cup V_B) - \tfrac{1}{2}\bigl(w(V_A) + w(V_B)\bigr).
 \end{equation}
 A large \(\Delta w\) indicates that the convex hull \(\conv(V_A \cup V_B)\) exhibits a substantially greater average extent across spatial directions than either model alone, which I interpret as a proxy for low overlap between the two representation spaces.
+The mean width of the convex hull of a finite point set is a diversity, a multi-way generalization of a metric, in the sense of Bryant and Tupper (2014, 2024); the Gaussian estimator used here is proportional to the spherical mean width, up to a dimension-dependent constant.
 \end{definition}
 
 \begin{definition}[Tidal-Stripping Rate]
@@ -281,15 +282,31 @@ Because both the mean-width expansion \(\Delta w\) and the tidal-stripping rate 
 {\small
 The complete benchmark implementation (v13) logs a UTC timestamp, the compute device, the SHA-256 hash of the script source, per-model summaries, and all 66 pairwise records (43 variables per pair) as RFC-8259-compliant JSON (\code{allow\_nan=False}) and CSV under \code{results\_v13/}. The \(D=2000\) Gaussian directions are drawn once (NumPy Generator seed \(12345\)); Mantel permutations use seed \(999\); the \code{conv3} subsampling control uses per-pair seed \(2026+i\cdot 100+j\). Log-domain Sinkhorn uses at most \(1000\) iterations with tolerance \(10^{-7}\). On CUDA, training uses bfloat16 autocast and \code{cudnn.benchmark=True}, so GPU runs are not bit-exact; evaluation is in fp32. Formal pre-registration requires an external timestamp (OSF or a public Git commit) before the confirmatory run; the SHA-256 digest logged by the script verifies code integrity. The registered script hash is \path{8bd55d464bbbb18c9b3b9e1a85c241a15ebfc84b6390f6f7d26ad5671d1c912f}.\par}
 
-\begin{thebibliography}{6}
-\small
+\paragraph{Use of AI tools.}
+In preparing this work, I interacted with AI assistants, namely xAI's Grok and Google Gemini. They were used to discuss and refine ideas, assist with writing and debugging the experiment code, draft and edit parts of the text, prepare the preregistration and repository materials, and verify references. All outputs were reviewed, tested, and revised by me. The research questions, hypotheses, study design, choice of the confirmatory test, and interpretations are my own decisions. AI tools are not listed as authors, as they cannot take responsibility for the work; I take full responsibility for the content of this paper, including any remaining errors.
+
+\begin{thebibliography}{8}
+\footnotesize
 \setlength{\itemsep}{0pt}
 \setlength{\parsep}{0pt}
+\setlength{\baselineskip}{10pt}
 \bibitem{ainsworth2023}
 Ainsworth, S.~K., Hayase, J., \& Srinivasa, S. (2023).
 Git Re-Basin: Merging Models modulo Permutation Symmetries.
 \textit{ICLR 2023}.
 arXiv:2209.04836.
+
+\bibitem{bryant2014}
+Bryant, D., \& Tupper, P. (2014).
+Diversities and the geometry of hypergraphs.
+\textit{Discrete Mathematics \& Theoretical Computer Science}, 16(2).
+doi:10.46298/dmtcs.2080
+(arXiv:1312.5408).
+
+\bibitem{bryant2024}
+Bryant, D., \& Tupper, P. (2024).
+Linear and sublinear diversities.
+arXiv:2412.07092.
 
 \bibitem{entezari2022}
 Entezari, R., Sedghi, H., Saukh, O., \& Neyshabur, B. (2022).
