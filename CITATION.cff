@@ -1,0 +1,25 @@
+cff-version: 1.2.0
+message: "If you use this repository, please cite it as below."
+type: software
+title: "Probing Geometric Predictors of Heterogeneous Model Merging: Gaussian Mean Width, ReLU Orthant Centering, and Sequential Variance Repair"
+authors:
+  - family-names: Knochenhauer
+    given-names: Jan
+    affiliation: Independent researcher
+license: MIT
+repository-code: "[GitHub-Link]"
+url: "[GitHub-Link]"
+identifiers:
+  - type: url
+    value: "[OSF-Link]"
+    description: OSF preregistration
+preferred-citation:
+  type: generic
+  authors:
+    - family-names: Knochenhauer
+      given-names: Jan
+      affiliation: Independent researcher
+  title: "Probing Geometric Predictors of Heterogeneous Model Merging: Gaussian Mean Width, ReLU Orthant Centering, and Sequential Variance Repair"
+  year: 2026
+  notes: preprint
+  url: "[GitHub-Link]"

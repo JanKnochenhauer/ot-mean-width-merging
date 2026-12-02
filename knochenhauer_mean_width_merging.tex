@@ -1,0 +1,326 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xurl}
+\usepackage{enumitem}
+
+\DeclareMathOperator{\conv}{conv}
+\DeclareMathOperator{\clip}{clip}
+\DeclareMathOperator{\std}{std}
+
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}
+
+\newtheoremstyle{hypostyle}
+  {5pt plus 1pt}{5pt plus 1pt}%
+  {\normalfont}%
+  {0pt}%
+  {\bfseries}%
+  {.}%
+  {0.5em}%
+  {\thmname{#1}~\thmnumber{#2}\thmnote{\ {(#3)}}}
+\theoremstyle{hypostyle}
+\newtheorem{hypothesis}{Hypothesis}
+
+\newcommand{\code}[1]{\texttt{#1}}
+\urlstyle{tt}
+
+\hypersetup{
+  pdftitle={Probing Geometric Predictors of Heterogeneous Model Merging},
+  pdfauthor={Jan Knochenhauer}
+}
+
+\title{Probing Geometric Predictors of Heterogeneous Model Merging:\\
+Gaussian Mean Width, ReLU Orthant Centering, and Sequential Variance Repair}
+\author{Jan Knochenhauer\\\small Independent researcher}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Parameter-free model merging of independently trained neural networks with heterogeneous layer widths via Optimal Transport (OT) suffers from destructive interference in activation space. While prior work such as OTFusion and REPAIR primarily addresses pairwise transport costs and variance collapse, I investigate the underlying convex hull geometry of channel activations in \(\mathbb{R}^N\). I introduce the Gaussian mean-width expansion (\(\Delta w\)) of the combined active channel set alongside the tidal-stripping rate as geometric compatibility metrics, and motivate why ReLU activations in the positive orthant (\(\mathbb{R}^N_{\ge 0}\)) form a shared spherical-cap centroid that obscures structural angular diversity unless centered per channel. To test these relationships empirically, I specify a \(2 \times 2\) benchmark protocol (Centering \(\times\) Sequential REPAIR) with a pre-specified primary test on a bias-free, width-scalable 3-block CNN architecture (12 heterogeneous models, 66 pairs). The protocol integrates dead-channel filtering, a capacity-controlled metric subsampling check, and a Monte Carlo network permutation test (Mantel test using partial Spearman correlation with Benjamini--Hochberg and Holm--Bonferroni corrections).
+\end{abstract}
+
+\section{Introduction}
+Zero-shot model merging aims to combine specialized representations from trained networks without retraining. However, when source models \(A\) (the wider host model) and \(B\) (the narrower satellite model) are initialized independently or possess different channel widths \(C_A \neq C_B\), no trivial one-to-one correspondence exists between their filters.
+
+Optimal-transport-based methods such as OTFusion (Singh \& Jaggi, 2020) address this alignment problem by computing a soft transport matrix \(P \in \mathbb{R}^{C_A \times C_B}\) from activation similarities before linearly interpolating weights:
+\begin{equation}
+W_{\mathrm{merged}} = (1 - \alpha)\, W_A + \alpha\, W_B^{\mathrm{aligned}},
+\qquad \alpha = 0.5.
+\end{equation}
+In practice, linear weight averaging often incurs a substantial accuracy drop even when pairwise transport costs appear moderate. Building on studies of linear mode connectivity under permutation symmetries (Entezari et al., 2022; Ainsworth et al., 2023) and variance collapse during neural network interpolation (Jordan et al., 2023), and inspired by geometric methods from tensor theory (OpenAI, 2026), I examine two interacting mechanisms:
+\begin{itemize}[leftmargin=*,itemsep=0.35em]
+\item \textbf{Geometric Incompatibility (Hull Expansion):}
+When the active representations of model \(B\) extend far outside the convex hull of model \(A\), the transport plan forces interpolation across wide angular separations.
+\item \textbf{Variance Collapse and Channel Death:}
+Averaging weakly correlated filters reduces post-ReLU activation variance (Jordan et al., 2023). As a diagnostic of my own, I also record previously active channels that die completely in the raw merge (newly dead channels).
+\end{itemize}
+\enlargethispage{2\baselineskip}
+\nopagebreak
+This paper formalizes the geometric perspective on both phenomena and establishes a reproducible experimental protocol to evaluate their relationship prior to data collection.
+
+\section{Mathematical Formulation}
+
+\subsection{Bias-Free Architecture and Activation Embeddings}
+To allow exact linear channel-transport projections and multiplicative rescaling without uncontrolled offset shifts, I consider a 3-stage Convolutional Neural Network without bias terms (\(b = 0\)), using ReLU activations and Global Average Pooling (GAP).
+
+Given a calibration dataset of size \(N\), each channel \(c \in \{1, \dots, C\}\) in layer \(l \in \{1, 2, 3\}\) produces an activation vector \(a_c \in \mathbb{R}^N\). I examine two geometric embeddings on the unit sphere \(\mathbb{S}^{N-1} \subset \mathbb{R}^N\):
+
+\paragraph{Uncentered Embedding (\(\mathbb{R}^N_{\ge 0}\)).}
+\begin{equation}
+v_c^{\mathrm{uncent}} = \frac{a_c}{\lVert a_c \rVert_2},
+\qquad \text{for } \lVert a_c \rVert_2 > \varepsilon.
+\end{equation}
+
+\paragraph{Channel-Centered Embedding.}
+\begin{equation}
+\tilde{a}_c = a_c - \frac{1}{N}\sum_{n=1}^N a_{c,n}\,\mathbf{1},
+\qquad
+v_c^{\mathrm{cent}} = \frac{\tilde{a}_c}{\lVert \tilde{a}_c \rVert_2},
+\qquad \text{for } \lVert \tilde{a}_c \rVert_2 > \varepsilon.
+\end{equation}
+
+\paragraph{Rationale for Centering.}
+Because ReLU outputs are non-negative (\(a_{c,n} \ge 0\)), all uncentered vectors \(v_c^{\mathrm{uncent}}\) lie inside a narrow spherical cap centered around the all-ones unit vector \(\frac{1}{\sqrt{N}}\mathbf{1}\). This shared cap centroid dominates inner products and thereby the angular structure of the convex hull. Note that mean width is translation-invariant; per-channel centering is not a common translation, but rather a projection onto the orthogonal complement \(\mathbf{1}^\perp\) followed by \(L_2\)-renormalization, which therefore alters the spherical angular geometry and \(\Delta w\), exposing the underlying structural diversity across filters.
+
+Channels satisfying \(\lVert a_c \rVert_2 \le \varepsilon\) (uncentered) or \(\lVert \tilde{a}_c \rVert_2 \le \varepsilon\) (centered, \(\varepsilon = 10^{-8}\)) are dead or constant and are excluded via a binary activity mask \(M \in \{0,1\}^C\) from all geometric and transport computations.
+
+\subsection{\texorpdfstring{Gaussian Mean Width ($\Delta w$) and Tidal Stripping}{Gaussian Mean Width (Delta w) and Tidal Stripping}}
+Let \(V_A, V_B \subset \mathbb{S}^{N-1}\) denote the sets of active unit-normalized channel vectors for host \(A\) and satellite \(B\) in a given layer.
+
+\begin{definition}[Gaussian Mean Width]
+The Gaussian mean width of a compact subset \(K \subset \mathbb{R}^N\) is the expected value of its support function \(h_K(u) = \sup_{v \in K} \langle u, v \rangle\) under a standard Gaussian random vector \(u \sim \mathcal{N}(0, I_N)\):
+\begin{equation}
+w(K) = \mathbb{E}_{u \sim \mathcal{N}(0, I_N)}\Bigl[\sup_{v \in K} \langle u, v \rangle\Bigr].
+\end{equation}
+In my implementation, \(w(K)\) is estimated over \(D = 2000\) fixed Gaussian directions \(u_1, \dots, u_D \sim \mathcal{N}(0, I_N)\) (NumPy Generator seed \(12345\)). The mean-width expansion upon taking the union of both channel sets is defined as:
+\begin{equation}
+\Delta w(V_A, V_B) = w(V_A \cup V_B) - \tfrac{1}{2}\bigl(w(V_A) + w(V_B)\bigr).
+\end{equation}
+A large \(\Delta w\) indicates that the convex hull \(\conv(V_A \cup V_B)\) exhibits a substantially greater average extent across spatial directions than either model alone, which I interpret as a proxy for low overlap between the two representation spaces.
+\end{definition}
+
+\begin{definition}[Tidal-Stripping Rate]
+By analogy to tidal stripping in galaxy collisions, I measure the directional protrusion of the satellite hull \(V_{\mathrm{sat}}\) beyond the host hull \(V_{\mathrm{host}}\), normalized by the global scale of the host:
+\begin{equation}
+\tau(V_{\mathrm{host}}, V_{\mathrm{sat}})
+=
+\frac{\mathbb{E}_{u}\bigl[\max\bigl(0,\, h_{V_{\mathrm{sat}}}(u) - h_{V_{\mathrm{host}}}(u)\bigr)\bigr]}
+{\mathbb{E}_{u}\bigl[\lvert h_{V_{\mathrm{host}}}(u)\rvert\bigr] + \varepsilon}.
+\end{equation}
+If \(V_{\mathrm{sat}}\) is empty, \(\tau = 0\); if \(V_{\mathrm{host}}\) is empty, \(\tau\) is undefined (NaN).
+\end{definition}
+
+\subsection{Active-Channel Optimal Transport and Soft-OT Merging}
+On the uncentered active channel sets \(V_A^{\mathrm{act}}\) (\(n_A\) channels) and \(V_B^{\mathrm{act}}\) (\(n_B\) channels)---L2-normalized GAP activations under the uncentered activity mask---I define the squared Euclidean cost matrix on the unit sphere:
+\begin{equation}
+C_{ij} = \max\bigl(0,\, 2 - 2\langle v_{A,i},\, v_{B,j}\rangle\bigr).
+\end{equation}
+I follow the OTFusion merge procedure (Singh \& Jaggi, 2020) and compute an entropically regularized plan (\(\lambda = 0.05\); a Sinkhorn setting from their ablations, whereas their main experiments use exact EMD) via a log-domain Sinkhorn algorithm (at most \(1000\) iterations, tolerance \(10^{-7}\)) with uniform marginals \(\mu = \frac{1}{n_A}\mathbf{1}_{n_A}\) and \(\nu = \frac{1}{n_B}\mathbf{1}_{n_B}\), yielding the coupling plan \(T \in \mathbb{R}^{n_A \times n_B}\) and transport cost \(\mathcal{L}_{\mathrm{OT}} = \sum_{i,j} T_{ij} C_{ij}\). The same uncentered plans provide both the merge weights and every \(\mathcal{L}_{\mathrm{OT}}\) covariate used below.
+
+For weight alignment, \(T\) is row-normalized (\(P_{\mathrm{act}} = n_A \cdot T\)) and embedded into the full channel matrix \(P \in \mathbb{R}^{C_A \times C_B}\), keeping dead host rows strictly at \(0\) (including in the fallback regime for completely dead satellite layers, where active host rows receive uniform weight \(1/C_B\)).
+
+Layer weights for \(l \in \{1, 2, 3\}\) and the final classification layer are then merged with \(\alpha = 0.5\):
+\begin{equation}
+\begin{aligned}
+W_{\mathrm{merged}}^{(l)}
+&=
+(1 - \alpha)\, W_A^{(l)}
++
+\alpha \bigl( P^{(l)} W_B^{(l)} (P^{(l-1)})^{\top} \bigr),
+\\
+W_{\mathrm{merged}}^{\mathrm{fc}}
+&=
+(1 - \alpha)\, W_A^{\mathrm{fc}}
++
+\alpha \bigl( W_B^{\mathrm{fc}} (P^{(3)})^{\top} \bigr),
+\end{aligned}
+\end{equation}
+
+\subsection{Sequential REPAIR and Newly Dead Channel Rate}
+To decouple geometric incompatibility from variance collapse (Jordan et al., 2023), I apply a two-step diagnostic and rescaling procedure:
+
+\paragraph{Newly Dead Rate.}
+Prior to rescaling, I evaluate pre-GAP activation standard deviations \(\sigma_c^{(l)} = \std_{n,h,w}(H_{n,c,h,w}^{(l)})\) on the raw merge \(M_{\mathrm{raw}}\) and the host \(A\) to measure the fraction of host-alive channels (\(\sigma_{A,c}^{(l)} > \varepsilon_{\mathrm{std}}\)) that die during merging (\(\sigma_{\mathrm{raw},c}^{(l)} \le \varepsilon_{\mathrm{std}}\), \(\varepsilon_{\mathrm{std}} = 10^{-6}\)):
+\begin{equation}
+r_{\mathrm{dead}}^{(l)}
+=
+\frac{1}{C_A^{(l)}}
+\sum_{c=1}^{C_A^{(l)}}
+\mathbb{I}\!\left(
+\sigma_{\mathrm{raw},c}^{(l)} \le \varepsilon_{\mathrm{std}}
+\;\land\;
+\sigma_{A,c}^{(l)} > \varepsilon_{\mathrm{std}}
+\right).
+\end{equation}
+The pair-level rate used in the exploratory mechanism tests is the mean of \(r_{\mathrm{dead}}^{(1)}, r_{\mathrm{dead}}^{(2)}, r_{\mathrm{dead}}^{(3)}\).
+
+\paragraph{Layer-Wise Rescaling.}
+Sequentially from \code{conv1} to \code{conv3}, weights of currently alive channels are multiplicatively rescaled so that their pre-GAP standard deviation matches the transport-interpolated target standard deviation:
+\begin{equation}
+\begin{aligned}
+\sigma_{\mathrm{target}}^{(l)}
+&=
+(1 - \alpha)\,\sigma_A^{(l)}
++
+\alpha \bigl(P^{(l)}\sigma_B^{(l)}\bigr),
+\\
+s_c^{(l)}
+&=
+\clip\!\left(
+\frac{\sigma_{\mathrm{target},c}^{(l)}}{\sigma_{\mathrm{cur},c}^{(l)}},\,
+0.1,\, 10.0
+\right).
+\end{aligned}
+\end{equation}
+
+\section{Experimental Design and Statistical Methodology}
+
+\subsection{Model Pool and Data Hygiene}
+I train \(M = 12\) heterogeneous instances of WidthScalableCNN (\(32\times 32 \to 16\times 16 \to 8\times 8 \to\) GAP) on CIFAR-10 for 18 epochs (AdamW, \(\mathrm{lr} = 2\cdot 10^{-3}\), weight decay \(10^{-4}\), CosineAnnealingLR, batch size 128, bfloat16 on CUDA):
+\begin{itemize}[leftmargin=*,itemsep=0.35em]
+\item \textbf{4 Width Multipliers:} \(w \in \{0.50, 0.75, 1.00, 1.50\}\), corresponding to channel counts from \((16,32,64)\) up to \((48,96,192)\).
+\item \textbf{3 Random Seeds per Width:} seeds \(\{11,12,13\}\), \(\{21,22,23\}\), \(\{31,32,33\}\), and \(\{41,42,43\}\) for \(w \in \{0.50, 0.75, 1.00, 1.50\}\), yielding \(\binom{12}{2} = 66\) unordered model pairs. The wider model is designated as host \(A\) (\(w_A \ge w_B\)); on equal width, the host is the model with the lower index in this zoo list.
+\item \textbf{3 Disjoint Splits:} Training on indices \(0\ldots 44999\) (with data augmentation), activation extraction and REPAIR calibration on \(45000\ldots 45511\) (\(N = 512\), unaugmented), and evaluation on the standard CIFAR-10 test split (\(10\,000\) images).
+\end{itemize}
+
+\begin{table}[ht]
+\centering
+\caption{Configuration of the heterogeneous model pool, training setup, and disjoint data splits.}
+\label{tab:pool}
+\begin{tabular}{@{}lp{0.62\textwidth}@{}}
+\toprule
+Component & Specification \\
+\midrule
+Width multipliers \(w\)
+  & \(0.50,0.75,1.00,1.50\) with seeds \(11\)--\(13\), \(21\)--\(23\), \(31\)--\(33\), \(41\)--\(43\) \\
+Channel widths \((c_1,c_2,c_3)\)
+  & \((16,32,64)\), \((24,48,96)\), \((32,64,128)\), \((48,96,192)\) \\
+Model pairs
+  & \(\binom{12}{2} = 66\) unordered pairs; host \(A\) is wider (\(w_A \ge w_B\)), or the lower zoo index if widths are equal \\
+Training
+  & 18 epochs, AdamW (\(\mathrm{lr}=2\cdot 10^{-3}\), weight decay \(10^{-4}\)), CosineAnnealingLR, batch size 128 \\
+Training split
+  & Indices \(0\ldots 44999\) (with RandomCrop and HorizontalFlip) \\
+Calibration split
+  & Indices \(45000\ldots 45511\) (\(N = 512\), unaugmented) \\
+Test split
+  & Separate CIFAR-10 test set (\(10\,000\) images) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Capacity-Controlled Subsampling Check}
+Because larger channel counts \(C\) can combinatorially increase the mean width of a point set, the protocol includes a subsampling control on \code{conv3}: across \(R = 20\) repeats, \(k = \min(32, \lvert I_A\rvert, \lvert I_B\rvert)\) channels are sampled without replacement from the joint active mask \(I = M^{\mathrm{uncent}} \cap M^{\mathrm{cent}}\) so that \(\Delta w_3^{\mathrm{cent}}\) and \(\mathcal{L}_{\mathrm{OT},3}^{\mathrm{uncent}}\) are evaluated on identical channel subsets. Note that this subsampling control computes the geometric and transport metrics at matched channel counts only, rather than executing a separate subspace merge of the networks.
+
+\subsection{Pre-Specified Primary Test and Monte Carlo Network Permutation Test}
+Because all 66 pairs are constructed from the same 12 base models, pairwise observations are non-independent and standard parametric \(p\)-values would be anti-conservative. I therefore employ a partial Monte Carlo Mantel permutation test (Mantel, 1967):
+\begin{enumerate}[leftmargin=*,itemsep=0.4em]
+\item The test statistic is the partial Spearman rank correlation \(\rho(X,Y \mid Z)\), computed as the Pearson correlation of OLS rank residuals of \(X\) and \(Y\) after regressing out rank covariates \(Z = [\code{width\_diff},\, \mathcal{L}_{\mathrm{OT}}]\).
+\item Under the null hypothesis, only the \(M = 12\) model nodes of the target variable \(Y\) are permuted across \(10\,000\) random draws \(\pi \in S_{12}\) (a Monte Carlo approximation to the full permutation distribution over all \(12! = 479\,001\,600\) node permutations; NumPy Generator seed \(999\)), while \(X\) and \(Z\) remain fixed. Pairs with non-finite entries (NaN) are excluded upfront via a joint validity mask, and permutations that map a NaN entry onto an evaluated pair position are skipped. The reported \(p\)-value is two-sided, \(p=(1+n_{\mathrm{ex}})/(1+B)\), counting an exceedance whenever \(|\rho^{(b)}|\ge|\rho_{\mathrm{obs}}|\), where \(B\) is the number of valid Monte Carlo permutations after skipped (non-finite) draws (\(B\le n_{\mathrm{perm}}=10\,000\)). This is the formula implemented in v13. The family-wise significance level is \(\alpha=0.05\).
+\end{enumerate}
+
+To prevent post-hoc selection bias, a single confirmatory primary specification is fixed in code prior to execution:
+\begin{equation}
+\code{PRIMARY\_TEST}
+=
+(\code{cent},\; \code{conv3},\; \code{no\_repair},\; \code{drop\_vs\_host}),
+\end{equation}
+i.e., the partial Spearman correlation of centered \(\Delta w\) on \code{conv3} with raw (no REPAIR) host drop, controlling for \code{width\_diff} and the uncentered conv3 transport cost \(\mathcal{L}_{\mathrm{OT},3}^{\mathrm{uncent}}\).
+This is the sole confirmatory test (H2; a family of size one) and is supported if \(\rho>0\) and the two-sided Mantel \(p<\alpha=0.05\). Holm--Bonferroni for a one-test family coincides with this unadjusted \(p\) (\code{p\_mantel\_unadjusted}).
+
+{\small\emergencystretch=2em
+The remaining 15 pre-specified tests form one exploratory family, Holm--Bonferroni-adjusted only among themselves at \(\alpha=0.05\) (FWER; hypothesis-generating, and they do not affect the decision for H2). The script reports this adjustment as \code{p\_holm} and also reports Benjamini--Hochberg FDR (\code{p\_bh\_fdr}) for orientation:
+(i)~the four \(2\times 2\) cells on the three-layer mean of \(\Delta w\) (uncentered/centered \(\times\) no REPAIR/with REPAIR);
+(ii)~the three \code{conv3} counterparts other than the primary (\path{2x2_uncent_no_repair_conv3}, \path{2x2_uncent_with_repair_conv3}, \path{2x2_cent_with_repair_conv3});
+(iii)~the layer-gradient tests of centered \(\Delta w\) without REPAIR on \code{conv1} and \code{conv2} only (\path{layer_cent_no_repair_conv1}, \path{layer_cent_no_repair_conv2});
+(iv)~the capacity-controlled conv3 subsampling control (\path{control_conv3_subsampled_k32});
+(v)~both mechanism tests of centered \(\Delta w\) (layer-mean and \code{conv3}) against the three-layer mean newly-dead rate (\path{mechanism_newly_dead_cent_mean}, \path{mechanism_newly_dead_cent_conv3});
+(vi)~both centered tidal-stripping tests (layer-mean and \code{conv3}) against raw host drop (\path{tidal_cent_no_repair_mean}, \path{tidal_cent_no_repair_conv3});
+and (vii)~the alternative target \path{alt_target_parent_mean_cent_conv3} (centered \(\Delta w\) on \code{conv3} versus drop against the parent-mean accuracy, raw merge).
+The cell \path{2x2_cent_no_repair_conv3} is the primary test and is therefore excluded from this family.\par}
+
+\section{Core Hypotheses}
+Prior to running the benchmark, my geometric analysis motivates three testable hypotheses:
+
+\begin{hypothesis}[Effect of Orthant Centering]
+In the uncentered orthant (\(\mathbb{R}^N_{\ge 0}\)), the shared spherical-cap direction \(\mathbf{1}\) compresses \(\Delta w^{\mathrm{uncent}}\) and masks its relationship with merging error. I expect that after per-channel centering (\(\Delta w^{\mathrm{cent}}\)), a substantially stronger positive partial correlation with accuracy drop will emerge than in the uncentered setting. (Because the script reports both \(\rho\) values side by side without a formal hypothesis test on the difference \(\rho_{\mathrm{cent}} - \rho_{\mathrm{uncent}}\), this comparison serves as a descriptive contrast within the \(2 \times 2\) design.)
+\end{hypothesis}
+
+\begin{hypothesis}[Confirmatory Primary Test -- Explanatory Power Beyond Optimal Transport]
+Even after controlling for width difference (\code{width\_diff}) and the uncentered \code{conv3} transport cost \(\mathcal{L}_{\mathrm{OT},3}^{\mathrm{uncent}}\), I expect a positive partial correlation \(\rho\bigl(\Delta w^{\mathrm{cent}}_{\mathrm{conv3}},\, \mathrm{Drop}_{\mathrm{Host}}^{\mathrm{raw}} \bigm| \code{width\_diff},\, \mathcal{L}_{\mathrm{OT},3}^{\mathrm{uncent}}\bigr) > 0\) on the raw merge (no REPAIR): two model pairs can exhibit similar pairwise transport costs while inducing markedly different convex-hull expansions.
+\end{hypothesis}
+
+\begin{hypothesis}[Exploratory Mechanism Test -- Consistency with Variance Collapse and Channel Death]
+While REPAIR is expected to reduce absolute accuracy loss by restoring activation variance, it cannot revive dead channels. Within the exploratory family, \code{mechanism\_newly\_dead\_cent\_mean} and \code{mechanism\_newly\_dead\_cent\_conv3} correlate, respectively, the layer-mean and the \code{conv3} centered \(\Delta w\) with the three-layer mean newly-dead rate (not a layer-matched rate). They are Holm-adjusted only within that exploratory set at \(\alpha=0.05\) and do not affect H2. I expect a positive partial correlation, consistent with a mechanism in which geometric incompatibility promotes irreversible channel death during merging.
+\end{hypothesis}
+
+\enlargethispage{4\baselineskip}
+\section{Limitations}
+Four methodological limitations must be considered when interpreting results from this benchmark:
+\begin{description}[style=unboxed,leftmargin=1.15em,font=\bfseries,itemsep=0.35em,parsep=0.15em,partopsep=0pt]
+\item[Observational Pairwise Design (Non-Causal)]
+Correlation analyses across the 66 pairs are observational; even when controlling for \code{width\_diff} and \(\mathcal{L}_{\mathrm{OT}}\), partial correlations establish consistency with the proposed geometric mechanism rather than strict causal proof.
+\item[Limited Architectural and Dataset Scale]
+Experiments are restricted to a compact, bias-free 3-block CNN and a single image classification dataset (CIFAR-10). Generalization to deeper residual networks (with BatchNorm and skip connections) or Transformer architectures requires dedicated follow-up studies.
+\item[Statistical Power with \(M = 12\) Nodes]
+Although 66 pairs are evaluated, the \(M = 12\) independent base models constitute the effective sample unit in the Mantel permutation test, limiting statistical power---particularly under stringent FWER correction (Holm--Bonferroni).
+\item[Collinearity Between \(\Delta w\) and Tidal Stripping]
+Because both the mean-width expansion \(\Delta w\) and the tidal-stripping rate \(\tau\) are derived from the support function of the same active channel sets, strong collinearity between the two metrics is expected, precluding their simultaneous use as independent predictors in joint regression models.
+\end{description}
+
+\section{Reproducibility}
+{\small
+The complete benchmark implementation (v13) logs a UTC timestamp, the compute device, the SHA-256 hash of the script source, per-model summaries, and all 66 pairwise records (43 variables per pair) as RFC-8259-compliant JSON (\code{allow\_nan=False}) and CSV under \code{results\_v13/}. The \(D=2000\) Gaussian directions are drawn once (NumPy Generator seed \(12345\)); Mantel permutations use seed \(999\); the \code{conv3} subsampling control uses per-pair seed \(2026+i\cdot 100+j\). Log-domain Sinkhorn uses at most \(1000\) iterations with tolerance \(10^{-7}\). On CUDA, training uses bfloat16 autocast and \code{cudnn.benchmark=True}, so GPU runs are not bit-exact; evaluation is in fp32. Formal pre-registration requires an external timestamp (OSF or a public Git commit) before the confirmatory run; the SHA-256 digest logged by the script verifies code integrity. The registered script hash is \path{8bd55d464bbbb18c9b3b9e1a85c241a15ebfc84b6390f6f7d26ad5671d1c912f}.\par}
+
+\begin{thebibliography}{6}
+\small
+\setlength{\itemsep}{0pt}
+\setlength{\parsep}{0pt}
+\bibitem{ainsworth2023}
+Ainsworth, S.~K., Hayase, J., \& Srinivasa, S. (2023).
+Git Re-Basin: Merging Models modulo Permutation Symmetries.
+\textit{ICLR 2023}.
+arXiv:2209.04836.
+
+\bibitem{entezari2022}
+Entezari, R., Sedghi, H., Saukh, O., \& Neyshabur, B. (2022).
+The Role of Permutation Invariance in Linear Mode Connectivity of Neural Networks.
+\textit{ICLR 2022}.
+arXiv:2110.06296.
+
+\bibitem{jordan2023}
+Jordan, K., Sedghi, H., Saukh, O., Entezari, R., \& Neyshabur, B. (2023).
+REPAIR: REnormalizing Permuted Activations for Interpolation Repair.
+\textit{ICLR 2023}.
+arXiv:2211.08403.
+
+\bibitem{mantel1967}
+Mantel, N. (1967).
+The detection of disease clustering and a generalized regression approach.
+\textit{Cancer Research}, 27(2 Part 1), 209--220.
+PMID: 6018555.
+
+\bibitem{openai2026}
+OpenAI (2026).
+\textit{Euclidean geometry in the asymptotic spectrum of tensors}.
+Preprint, November 24, 2026.
+\url{https://github.com/openai/math/blob/main/preprints/Euclidean-geometry-in-the-asymptotic-spectrum-of-tensors-November-24-2026/paper.pdf}
+(also indexed as aiXiv:2611.02805).
+
+\bibitem{singh2020}
+Singh, S.~P., \& Jaggi, M. (2020).
+Model Fusion via Optimal Transport.
+\textit{NeurIPS 2020}, 33, 22045--22055.
+arXiv:1910.05653.
+\end{thebibliography}
+
+\end{document}
