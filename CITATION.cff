@@ -1,17 +1,17 @@
 cff-version: 1.2.0
 message: "If you use this repository, please cite it as below."
 type: software
-title: "Does Merge Consensus Know What the Merged Model Does Not Know? A Preregistered Test of Optimal-Transport Consensus as a Cheap Uncertainty and Out-of-Distribution Signal for Heterogeneous Model Merging"
+title: "Probing Geometric Predictors of Heterogeneous Model Merging: Gaussian Mean Width, ReLU Orthant Centering, and Sequential Variance Repair"
 authors:
   - family-names: Knochenhauer
     given-names: Jan
     affiliation: Independent researcher
 license: MIT
-repository-code: "https://github.com/JanKnochenhauer/ot-merge-consensus-uncertainty"
-url: "https://github.com/JanKnochenhauer/ot-merge-consensus-uncertainty"
+repository-code: "https://github.com/JanKnochenhauer/ot-mean-width-merging"
+url: "https://github.com/JanKnochenhauer/ot-mean-width-merging"
 identifiers:
   - type: url
-    value: "https://osf.io/4rqs2"
+    value: "https://osf.io/e3u2d"
     description: OSF preregistration
 preferred-citation:
   type: generic
@@ -19,7 +19,7 @@ preferred-citation:
     - family-names: Knochenhauer
       given-names: Jan
       affiliation: Independent researcher
-  title: "Does Merge Consensus Know What the Merged Model Does Not Know? A Preregistered Test of Optimal-Transport Consensus as a Cheap Uncertainty and Out-of-Distribution Signal for Heterogeneous Model Merging"
+  title: "Probing Geometric Predictors of Heterogeneous Model Merging: Gaussian Mean Width, ReLU Orthant Centering, and Sequential Variance Repair"
   year: 2026
   notes: preprint
-  url: "https://github.com/JanKnochenhauer/ot-merge-consensus-uncertainty"
+  url: "https://github.com/JanKnochenhauer/ot-mean-width-merging"
